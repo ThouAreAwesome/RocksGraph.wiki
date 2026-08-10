@@ -11,6 +11,7 @@
 - [Transactions & Concurrency](concurrency_and_tx)
 - [Bulk Loading & SST Ingest](bulk_loading)
 - [Performance Tuning](performance)
+- [Benchmarks](benchmarks)
 
 ### Developer Resources
 - [GitHub Repository](https://github.com/ThouAreAwesome/RocksGraph)
