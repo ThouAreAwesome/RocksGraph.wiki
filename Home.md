@@ -16,7 +16,7 @@ Whether you're just getting started or looking to optimize an existing workload,
 - 📐 **[Schema Management](schema_management)** — Strict vs Auto schema modes, index creation, and type enforcement.
 - 🎯 **[Vector Search Deep Dive](vector_search)** — Using HNSW indexes to find similar embeddings directly within graph traversals.
 - 🔒 **[Transactions & Concurrency](concurrency_and_tx)** — Read/write isolation, OCC, and retries.
-- ⚡ **[Bulk Loading & SST Ingest](bulk_loading)** — How to bypass transactions for massive initial data imports.
+- ⚡ **[Bulk Loading](bulk_loading)** — How to bypass transactions for massive initial data imports.
 - 🏎️ **[Performance Tuning](performance)** — Tips for batching, query optimization, and tuning execution options.
 - 📊 **[Benchmarks](benchmarks)** — Measured write and read throughput/latency across dataset scales.
 

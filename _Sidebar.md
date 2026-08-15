@@ -9,7 +9,7 @@
 - [Schema Management](schema_management)
 - [Vector Search Deep Dive](vector_search)
 - [Transactions & Concurrency](concurrency_and_tx)
-- [Bulk Loading & SST Ingest](bulk_loading)
+- [Bulk Loading](bulk_loading)
 - [Performance Tuning](performance)
 - [Benchmarks](benchmarks)
 
