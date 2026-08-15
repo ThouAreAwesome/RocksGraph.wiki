@@ -211,3 +211,48 @@ since a full scan deterministically covers the same dataset every time.
 
 Q8/Q9's single-sample latency is reported as mean only — percentiles collapse to the
 same value with `n=1`.
+
+### Vector Index Overhead
+
+The vector index benchmarks measure the mechanism cost of vector indexing (WAL writes, per-commit checkpoint accounting, incremental HNSW insert calls) separately from the rest of the RocksGraph system.
+
+The vectors used are synthetic L2-normalized unit vectors drawn from a standard normal distribution. Both tables below use the same dataset — `soc-LiveJournal1-1M.txt` (1,000,000 edges / 1,093,302 vertices), the same 1 M tier used in the main OCC section above — so bulk-load/rebuild cost and OLTP ingest cost are directly comparable at one scale. Quantization is F16 throughout (the library default).
+
+#### Bulk Load and Index Build
+
+The following table isolates the SST ingest wall time from the vector index build wall time using `bench_vector_bulk_load`. "Index Build" is `IndexManager::rebuild()` — the same rayon-parallel insert path used for post-bulk-load index construction generally:
+
+| Dimension | Quantization | Ingest Time (s) | Index Build Time (s) | Total Time (s) |
+|---|---|---:|---:|---:|
+| 128 | F16 | 6.37 | 204.41 | 210.78 |
+| 768 | F16 | 21.47 | 960.61 | 982.08 |
+
+Index build time scales sub-linearly with dimension here (128→768 is 6x the
+dimension but only ~4.7x the build time) — plausible since a meaningful share
+of HNSW's per-insert cost is graph-structural bookkeeping (neighbor-list
+maintenance at each layer) that doesn't scale with dimension at all, so it
+becomes proportionally less dominant as the pure distance-computation cost
+(which does scale with dimension) grows. Not conclusive from two data points,
+but consistent with the theory. Ingest (the non-vector SST-write path) is
+unaffected by dimension, as expected.
+
+#### Transactional OCC Write with Vector Indexing
+
+Isolates the cost of maintaining an HNSW index synchronously during OLTP commits (`bench_write_occ`), on the same `soc-LiveJournal1-1M.txt` dataset as the bulk-load table above (1,000,000 edges → 3,000,000 mutations: 2 vertex + 1 edge upsert per edge):
+
+| Vector Dim | Parallelism | Throughput (edges/s) | p50 (μs) | p99 (μs) |
+|---|---:|---:|---:|---:|
+| none (reference) | 2 | 54,067 | 36.4 | 44.9 |
+| none (reference) | 8 | 69,345 | 109.6 | 260.5 |
+| 384 (F16) | 2 | 725 | 2,252.8 | 15,540.2 |
+| 384 (F16) | 8 | 1,730 | 4,167.7 | 15,999.0 |
+
+**The HNSW insert itself dominates cost**: at parallelism 2, a dim-384 commit
+is ~75x slower than a no-vector commit — that gap is the real per-commit cost
+of indexing a vector, not a locking or transaction-engine overhead, and it's
+larger at this 1 M scale than at the smaller scales used to validate the
+concurrency fix itself (see `docs/design/vector-search/vector_index_TODO.md`),
+consistent with HNSW's per-insert cost growing as the graph grows. Throughput
+still scales with parallelism (725 → 1,730 edges/s from 2 → 8 threads) since
+concurrent commits touching the same index are not serialized against each
+other beyond genuine internal contention (e.g. a reactive HNSW capacity grow).
